@@ -132,6 +132,24 @@ $180 for a $200 card in the 11/27–11/30/2026 10% off), and skips refunded sale
 never counted in the report or the Square check, only in the on-screen totals, where it showed
 the sale twice. Old cards still show it.
 
+A ticket bought with a gift card is entered with payment method "🎁 Gift Card" (`giftcard`, on the
+inline new-ticket purchase and the standalone ticket purchase section). It counts as a ticket sale
+(stats, incentive) but not as money in, since the gift card sale already did. A same-day ticket
+paid by gift card uses `giftCardUsed` instead.
+
+Gift cards and tips in Square (confirmed on 11/29/2026; owner's rule for staff):
+- A tip chosen on the tip screen when **buying** a gift card is charged to the customer's credit
+  card. It never goes onto the gift card, and it's computed on the discounted price, so staff get
+  less. Staff tap "No Tip" when selling a gift card.
+- Normally the client tips on the treatment day. Someone who wants to prepay the tip buys a card
+  for treatment + tip (No Tip at purchase). On the treatment day the tip is paid from the card.
+- If a tip was already paid at purchase, don't take it again from the card at the treatment
+  (11/29/2026: Crystal Zhang's $25.59 tip was taken twice and $25.59 was refunded to the card). A
+  tip prepaid for a visit on a later day goes on the day it was paid, as a Forgotten Entry for the
+  staff member who'll do that visit.
+- Always apply a gift card discount with the discount button. Typing the discounted price leaves
+  the card short (11/27/2026: a $131 card sold as $117.90, so $13.10 was paid from a staff tip).
+
 ### Vercel Hobby plan: 12-function cap
 
 Vercel's Hobby plan allows at most **12 serverless functions** per deployment, and `api/`
