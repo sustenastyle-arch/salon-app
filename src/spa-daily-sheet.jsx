@@ -299,7 +299,11 @@ const EMPTY_FORGOTTEN_TIP = { id: Date.now(), clientName: "", therapist: "", ser
 
 const PURCHASE_TAGS = [
   { id: "newTicket", label: "🎟️ New Ticket Purchase", color: "#B71C1C", bg: "#FFEBEE" },
-  { id: "giftCard",  label: "🎁 Gift Card Purchase",   color: "#00796B", bg: "#E0F2F1" },
+  // Retired 2026-11-29 (owner): gift card sales come in only through 🎁 Gift Card Sync (Square,
+  // paid amount after any discount). This tag was never counted in the sales report or the Square
+  // check, but the on-screen totals added it on top of the synced sale, so it showed twice. The
+  // button only still shows on old cards that have it, so it can be switched off there.
+  { id: "giftCard",  label: "🎁 Gift Card Purchase",   color: "#00796B", bg: "#E0F2F1", retired: true },
   { id: "retail",    label: "🛍️ Retail Purchase",      color: "#6A1B9A", bg: "#F3E5F5" },
 ];
 
@@ -1476,7 +1480,6 @@ export default function SpaDailySheet() {
   const allApptsList = appointments.filter(a => !a.isCavSlot);
   const inlineNewTicketAppts = allApptsList.filter(a => (a.purchaseTags||[]).includes("newTicket"));
   const inlineRetailAppts   = allApptsList.filter(a => (a.purchaseTags||[]).includes("retail"));
-  const inlineGCAppts       = allApptsList.filter(a => (a.purchaseTags||[]).includes("giftCard"));
   const inlineNTCash  = inlineNewTicketAppts.filter(a=>!a.newTicketSplitPayment && a.newTicketPaymentType==="cash").reduce((s,a)=>s+Number(a.newTicketAmount||0),0)
     + inlineNewTicketAppts.filter(a=>a.newTicketSplitPayment).reduce((s,a)=>s+Number(a.newTicketCashPortion||0),0);
   const inlineNTCard  = inlineNewTicketAppts.filter(a=>!a.newTicketSplitPayment && a.newTicketPaymentType!=="cash").reduce((s,a)=>s+Number(a.newTicketAmount||0),0)
@@ -1508,9 +1511,6 @@ export default function SpaDailySheet() {
   const inlineRetailCash = inlineRetailAppts.reduce((s,a)=>s+retailCashCardSplit(a).cash,0);
   const inlineRetailCard = inlineRetailAppts.reduce((s,a)=>s+retailCashCardSplit(a).card,0);
   const inlineRetailTotal = inlineRetailAppts.reduce((s,a)=>s+getRetailItems(a).reduce((s2,it)=>s2+Number(it.amount||0),0)-gcAlloc(a).gcRetail,0);
-  const inlineGCCash = inlineGCAppts.filter(a=>a.giftCardPurchasePaymentType==="cash").reduce((s,a)=>s+Number(a.giftCardPurchaseAmount||0),0);
-  const inlineGCCard = inlineGCAppts.filter(a=>a.giftCardPurchasePaymentType!=="cash").reduce((s,a)=>s+Number(a.giftCardPurchaseAmount||0),0);
-  const inlineGCTotal = inlineGCAppts.reduce((s,a)=>s+Number(a.giftCardPurchaseAmount||0),0);
   // Treatment (Cash/Card) — regular+sameday+addon+cav revenue, plus deposit/GC/cancellation, plus
   // any ticket purchased today (standalone ticket-purchase section or an inline チケット新規購入
   // add-on) — all real money received today that isn't a retail product.
@@ -1625,9 +1625,7 @@ export default function SpaDailySheet() {
       a.newTicketAmount, a.newTicketSplitPayment, a.newTicketPaymentType, a.newTicketCashPortion, a.newTicketCardPortion,
       a.newTicketTip, false, a.newTicketTipPaymentType, 0, 0);
   });
-  inlineGCAppts.forEach(a => {
-    addMoneyEvent(`${a.clientName || "(unnamed)"} (gift card sale)`, a.giftCardPurchaseAmount, false, a.giftCardPurchasePaymentType, 0, 0, 0, false, "", 0, 0);
-  });
+  // Inline gift card purchases (retired tag) are not money events: the synced giftcard deposit is.
   staffPurchases.forEach(sp => {
     getStaffPurchaseItems(sp).forEach(it => {
       addMoneyEvent(`${sp.staffName || "Staff"} (staff purchase)`, it.amount, false, it.paymentType, 0, 0, 0, false, "", 0, 0);
@@ -2364,11 +2362,11 @@ export default function SpaDailySheet() {
               {/* Treatment breakdown */}
               <div style={{ background: "#F9F9F9", borderRadius: 8, padding: "8px 12px", marginBottom: 8, fontSize: 11, color: "#555" }}>
                 <span style={{ fontWeight: 700 }}>Treatment total (incl. Deposit/GC/ticket purchases):</span>
-                <span style={{ color: "#C62828", fontWeight: 800, fontSize: 14, marginLeft: 4 }}>{formatCurrency(totalCash + totalCard + totalDepositAmt + totalGiftCard + totalCancellation + tpTotal + inlineNTTotal + inlineGCTotal)}</span>
+                <span style={{ color: "#C62828", fontWeight: 800, fontSize: 14, marginLeft: 4 }}>{formatCurrency(totalCash + totalCard + totalDepositAmt + totalGiftCard + totalCancellation + tpTotal + inlineNTTotal)}</span>
                 <div style={{ marginTop: 4, color: "#999", fontSize: 10 }}>
                   Cash ${totalCash.toFixed(2)}　Card ${totalCard.toFixed(2)}
                   {totalDepositAmt > 0 && `　Deposit $${totalDepositAmt.toFixed(2)}`}
-                  {totalGiftCard > 0 && `　GiftCard $${(totalGiftCard + inlineGCTotal).toFixed(2)}`}
+                  {totalGiftCard > 0 && `　GiftCard $${totalGiftCard.toFixed(2)}`}
                   {totalCancellation > 0 && `　Cancellation Fee $${totalCancellation.toFixed(2)}`}
                   {(tpTotal + inlineNTTotal) > 0 && `　Ticket Purchase $${(tpTotal + inlineNTTotal).toFixed(2)}`}
                   {inlineRetailTotal > 0 && `　Retail (inline) $${inlineRetailTotal.toFixed(2)}`}
@@ -2377,10 +2375,10 @@ export default function SpaDailySheet() {
               {/* Final totals grid */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6 }}>
                 {[
-                  { label: "Cash Total\n(all)", value: totalCash + retails.filter(r=>r.paymentType==="cash").reduce((s,r)=>s+Number(r.price||0),0) + tpCash + inlineNTCash + inlineRetailCash + inlineGCCash + totalCancellationCash + spCash, color: "#2E7D32", bg: "#E8F5E9" },
-                  { label: "Card Total\n(all)", value: totalCard + retails.filter(r=>r.paymentType==="card").reduce((s,r)=>s+Number(r.price||0),0) + tpCard + inlineNTCard + inlineRetailCard + inlineGCCard + totalCancellationCard + spCard, color: "#1565C0", bg: "#E3F2FD" },
+                  { label: "Cash Total\n(all)", value: totalCash + retails.filter(r=>r.paymentType==="cash").reduce((s,r)=>s+Number(r.price||0),0) + tpCash + inlineNTCash + inlineRetailCash + totalCancellationCash + spCash, color: "#2E7D32", bg: "#E8F5E9" },
+                  { label: "Card Total\n(all)", value: totalCard + retails.filter(r=>r.paymentType==="card").reduce((s,r)=>s+Number(r.price||0),0) + tpCard + inlineNTCard + inlineRetailCard + totalCancellationCard + spCard, color: "#1565C0", bg: "#E3F2FD" },
                   { label: "Tip Total", value: totalTipAllCC, color: "#E65100", bg: "#FFF3E0" },
-                  { label: "🏆 TOTAL\n(everything)", value: totalCash + totalCard + totalDepositAmt + totalGiftCard + totalCancellation + totalRetail + totalTipAllCC + tpTotal + inlineNTTotal + inlineRetailTotal + inlineGCTotal + spTotal, color: "#fff", bg: "#0D4F4F", bold: true },
+                  { label: "🏆 TOTAL\n(everything)", value: totalCash + totalCard + totalDepositAmt + totalGiftCard + totalCancellation + totalRetail + totalTipAllCC + tpTotal + inlineNTTotal + inlineRetailTotal + spTotal, color: "#fff", bg: "#0D4F4F", bold: true },
                 ].map(s => (
                   <div key={s.label} style={{ background: s.bg, borderRadius: 8, padding: "8px 6px", textAlign: "center" }}>
                     <div style={{ fontSize: 9, color: s.color === "#fff" ? "#B2EBF2" : "#888", marginBottom: 3, whiteSpace: "pre-line", lineHeight: 1.3 }}>{s.label}</div>
@@ -4768,7 +4766,7 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
               </div>
               {/* Tag toggle buttons */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 12px", background: "#FFF" }}>
-                {PURCHASE_TAGS.map(tag => (
+                {PURCHASE_TAGS.filter(tag => !tag.retired || hasTag(tag.id)).map(tag => (
                   <button key={tag.id} onClick={() => toggleTag(tag.id)} style={{
                     padding: "7px 13px", borderRadius: 20,
                     border: `2px solid ${hasTag(tag.id) ? tag.color : "#DDD"}`,
@@ -4779,6 +4777,9 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
                     {tag.label}
                   </button>
                 ))}
+              </div>
+              <div style={{ padding: "0 12px 8px", background: "#FFF", fontSize: 11, color: "#00796B" }}>
+                🎁 Gift card sold? Don't enter it here — press 🎁 Gift Card Sync on the day's sheet.
               </div>
 
               {/* 🎟️ New Ticket Purchase fields */}

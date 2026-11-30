@@ -121,6 +121,17 @@ Square's card figures before comparing. A genuine exception can still be locked 
 PIN: for example, a refund of an earlier day's sale, which Square nets against the original day,
 or Square being unreachable.
 
+### Gift card sales: 🎁 Gift Card Sync only
+
+A gift card sold in the shop or online gets onto the sheet only through 🎁 Gift Card Sync
+(`syncOnlineGiftCards` → `/api/giftcard-activities` → `api/_lib/giftCardSales.js`), as a
+`giftcard` deposit. That is what the sales report and the Square check count. The sync takes new
+cards and reloads of existing cards, records the amount **paid** (after a gift card discount, e.g.
+$180 for a $200 card in the 11/27–11/30/2026 10% off), and skips refunded sales. The old
+"🎁 Gift Card Purchase" tag inside an appointment card is retired (owner, 2026-11-29). It was
+never counted in the report or the Square check, only in the on-screen totals, where it showed
+the sale twice. Old cards still show it.
+
 ### Vercel Hobby plan: 12-function cap
 
 Vercel's Hobby plan allows at most **12 serverless functions** per deployment, and `api/`
