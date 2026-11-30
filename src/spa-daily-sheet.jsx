@@ -1482,12 +1482,17 @@ export default function SpaDailySheet() {
   const inlineRetailAppts   = allApptsList.filter(a => (a.purchaseTags||[]).includes("retail"));
   const inlineNTCash  = inlineNewTicketAppts.filter(a=>!a.newTicketSplitPayment && a.newTicketPaymentType==="cash").reduce((s,a)=>s+Number(a.newTicketAmount||0),0)
     + inlineNewTicketAppts.filter(a=>a.newTicketSplitPayment).reduce((s,a)=>s+Number(a.newTicketCashPortion||0),0);
-  const inlineNTCard  = inlineNewTicketAppts.filter(a=>!a.newTicketSplitPayment && a.newTicketPaymentType!=="cash").reduce((s,a)=>s+Number(a.newTicketAmount||0),0)
+  // "giftcard" = the new ticket was paid from a gift card: no money in today (the gift card sale
+  // was already counted via 🎁 Gift Card Sync), so it's left out of every money total here. Same
+  // rule as src/lib/reportTotals.js. It still counts as a ticket sale (stats, incentive).
+  const ntSvcGC = (a) => a.newTicketPaymentType === "giftcard";
+  const ntTipGC = (a) => a.newTicketTipPaymentType === "giftcard";
+  const inlineNTCard  = inlineNewTicketAppts.filter(a=>!a.newTicketSplitPayment && a.newTicketPaymentType!=="cash" && !ntSvcGC(a)).reduce((s,a)=>s+Number(a.newTicketAmount||0),0)
     + inlineNewTicketAppts.filter(a=>a.newTicketSplitPayment).reduce((s,a)=>s+Number(a.newTicketCardPortion||0),0);
   const inlineNTTipCash = inlineNewTicketAppts.filter(a=>a.newTicketTipPaymentType==="cash").reduce((s,a)=>s+Number(a.newTicketTip||0),0);
-  const inlineNTTipCard = inlineNewTicketAppts.filter(a=>a.newTicketTipPaymentType!=="cash").reduce((s,a)=>s+Number(a.newTicketTip||0),0);
-  const inlineNTTotal = inlineNewTicketAppts.reduce((s,a)=>s+Number(a.newTicketAmount||0),0);
-  const inlineNTTipTotal = inlineNewTicketAppts.reduce((s,a)=>s+Number(a.newTicketTip||0),0);
+  const inlineNTTipCard = inlineNewTicketAppts.filter(a=>a.newTicketTipPaymentType!=="cash" && !ntTipGC(a)).reduce((s,a)=>s+Number(a.newTicketTip||0),0);
+  const inlineNTTotal = inlineNewTicketAppts.filter(a=>!ntSvcGC(a)).reduce((s,a)=>s+Number(a.newTicketAmount||0),0);
+  const inlineNTTipTotal = inlineNewTicketAppts.filter(a=>!ntTipGC(a)).reduce((s,a)=>s+Number(a.newTicketTip||0),0);
   // Comprehensive Total Tip — every tip source (main/sameday/extraTip/addon/cav/deposit already
   // folded into totalTipCash/totalTipCard above), plus standalone + inline new-ticket-purchase tips.
   const tipCashAllSources = totalTipCash + tpTipCash + inlineNTTipCash;
@@ -1622,8 +1627,8 @@ export default function SpaDailySheet() {
   });
   inlineNewTicketAppts.forEach(a => {
     addMoneyEvent(`${a.clientName || "(unnamed)"} (new ticket)`,
-      a.newTicketAmount, a.newTicketSplitPayment, a.newTicketPaymentType, a.newTicketCashPortion, a.newTicketCardPortion,
-      a.newTicketTip, false, a.newTicketTipPaymentType, 0, 0);
+      ntSvcGC(a) ? 0 : a.newTicketAmount, a.newTicketSplitPayment, ntSvcGC(a) ? "" : a.newTicketPaymentType, a.newTicketCashPortion, a.newTicketCardPortion,
+      ntTipGC(a) ? 0 : a.newTicketTip, false, ntTipGC(a) ? "" : a.newTicketTipPaymentType, 0, 0);
   });
   // Inline gift card purchases (retired tag) are not money events: the synced giftcard deposit is.
   staffPurchases.forEach(sp => {
@@ -2905,8 +2910,8 @@ function ApptCard({ appt, onClick, allAppointments }) {
               const ntSvc = Number(appt.newTicketAmount||0);
               const ntTip = Number(appt.newTicketTip||0);
               if (ntSvc + ntTip === 0) return emptyChip;
-              const ntSvcIcon = appt.newTicketPaymentType==="card"?"💳":appt.newTicketPaymentType==="cash"?"💵":"";
-              const ntTipIcon = appt.newTicketTipPaymentType==="card"?"💳":appt.newTicketTipPaymentType==="cash"?"💵":"";
+              const ntSvcIcon = appt.newTicketPaymentType==="card"?"💳":appt.newTicketPaymentType==="cash"?"💵":appt.newTicketPaymentType==="giftcard"?"🎁":"";
+              const ntTipIcon = appt.newTicketTipPaymentType==="card"?"💳":appt.newTicketTipPaymentType==="cash"?"💵":appt.newTicketTipPaymentType==="giftcard"?"🎁":"";
               const ntSvcText = appt.newTicketSplitPayment ? `💵$${appt.newTicketCashPortion||0}＋💳$${appt.newTicketCardPortion||0}` : `${ntSvc}${ntSvcIcon}`;
               return (
                 <div key={tagId} style={{ fontSize: 13, color: REVENUE_COLOR, fontWeight: 700 }}>
@@ -4749,9 +4754,11 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
           const tags = form.purchaseTags || [];
           const hasTag = id => tags.includes(id);
           const toggleTag = id => set("purchaseTags", hasTag(id) ? tags.filter(t => t !== id) : [...tags, id]);
-          const payBtns = (field, active, activeColor) => (
+          // withGiftCard: also offer "🎁 Gift Card" (paid from a gift card bought earlier, so no money
+          // today) — only for the new-ticket purchase, see ntSvcGC in the day summary.
+          const payBtns = (field, active, activeColor, withGiftCard = false) => (
             <div style={{ display: "flex", gap: 5 }}>
-              {[["cash","💵 Cash"],["card","💳 Card"]].map(([v,l]) => (
+              {[["cash","💵 Cash"],["card","💳 Card"], ...(withGiftCard ? [["giftcard","🎁 Gift Card"]] : [])].map(([v,l]) => (
                 <button key={v} onClick={() => set(field, v)}
                   style={{ flex:1, padding:"7px 4px", borderRadius:8, border:`2px solid ${form[field]===v?activeColor:"#DDD"}`, background:form[field]===v?"#FFF":"#fff", cursor:"pointer", fontWeight:form[field]===v?700:400, fontSize:11, color:form[field]===v?activeColor:"#AAA" }}>
                   {l}
@@ -4889,13 +4896,13 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
                   ) : (
                     <div>
                       <div style={{ fontSize: 10, color: "#888", marginBottom: 3 }}>Treatment price payment method</div>
-                      {payBtns("newTicketPaymentType", true, "#B71C1C")}
+                      {payBtns("newTicketPaymentType", true, "#B71C1C", true)}
                     </div>
                   )}
                   {Number(form.newTicketTip) > 0 && (
                     <div>
                       <div style={{ fontSize: 10, color: "#888", marginBottom: 3 }}>Tip payment method</div>
-                      {payBtns("newTicketTipPaymentType", true, "#E65100")}
+                      {payBtns("newTicketTipPaymentType", true, "#E65100", true)}
                     </div>
                   )}
                   {(Number(form.newTicketAmount) > 0 || Number(form.newTicketTip) > 0) && (

@@ -94,10 +94,12 @@ export function computeDayTotals(data) {
   const inlineNewTicketAppts = appts.filter(a => (a.purchaseTags||[]).includes("newTicket"));
   const inlineNTCash = inlineNewTicketAppts.filter(a => !a.newTicketSplitPayment && a.newTicketPaymentType === "cash").reduce((s,a) => s + Number(a.newTicketAmount||0), 0)
     + inlineNewTicketAppts.filter(a => a.newTicketSplitPayment).reduce((s,a) => s + Number(a.newTicketCashPortion||0), 0);
-  const inlineNTCard = inlineNewTicketAppts.filter(a => !a.newTicketSplitPayment && a.newTicketPaymentType !== "cash").reduce((s,a) => s + Number(a.newTicketAmount||0), 0)
+  // A new ticket paid with a gift card ("giftcard") brings in no money today: the gift card sale
+  // was already counted (🎁 Gift Card Sync). It still counts as a ticket sale (stats, incentive).
+  const inlineNTCard = inlineNewTicketAppts.filter(a => !a.newTicketSplitPayment && a.newTicketPaymentType !== "cash" && a.newTicketPaymentType !== "giftcard").reduce((s,a) => s + Number(a.newTicketAmount||0), 0)
     + inlineNewTicketAppts.filter(a => a.newTicketSplitPayment).reduce((s,a) => s + Number(a.newTicketCardPortion||0), 0);
   const inlineNTTipCash = inlineNewTicketAppts.filter(a => a.newTicketTipPaymentType === "cash").reduce((s,a) => s + Number(a.newTicketTip||0), 0);
-  const inlineNTTipCard = inlineNewTicketAppts.filter(a => a.newTicketTipPaymentType !== "cash").reduce((s,a) => s + Number(a.newTicketTip||0), 0);
+  const inlineNTTipCard = inlineNewTicketAppts.filter(a => a.newTicketTipPaymentType !== "cash" && a.newTicketTipPaymentType !== "giftcard").reduce((s,a) => s + Number(a.newTicketTip||0), 0);
   const refundServiceCash = refunds.filter(rf => rf.paymentType === "cash").reduce((s,rf) => s + Number(rf.serviceAmount||0), 0);
   const refundServiceCard = refunds.filter(rf => rf.paymentType === "card").reduce((s,rf) => s + Number(rf.serviceAmount||0), 0);
   const refundTipCash = refunds.filter(rf => rf.paymentType === "cash").reduce((s,rf) => s + Number(rf.tipAmount||0), 0);
