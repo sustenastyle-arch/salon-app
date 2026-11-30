@@ -476,8 +476,8 @@ const PaymentToggle = ({ value, onChange, small }) => (
 );
 
 const PayBadge = ({ type }) => (
-  <span style={{ fontSize: 11, background: type === "cash" ? "#E8F5E9" : "#E3F2FD", color: type === "cash" ? "#2E7D32" : "#1565C0", padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap" }}>
-    {type === "cash" ? "Cash" : "Card"}
+  <span style={{ fontSize: 11, background: type === "cash" ? "#E8F5E9" : type === "giftcard" ? "#E0F2F1" : "#E3F2FD", color: type === "cash" ? "#2E7D32" : type === "giftcard" ? "#00796B" : "#1565C0", padding: "2px 8px", borderRadius: 10, whiteSpace: "nowrap" }}>
+    {type === "cash" ? "Cash" : type === "giftcard" ? "🎁 Gift Card" : "Card"}
   </span>
 );
 
@@ -1472,8 +1472,9 @@ export default function SpaDailySheet() {
     + ticketPurchases.filter(tp => tp.splitPayment).reduce((s, tp) => s + Number(tp.cashPortion || 0), 0);
   const tpCard = ticketPurchases.filter(tp => !tp.splitPayment && tp.paymentType === "card").reduce((s, tp) => s + Number(tp.amount || 0), 0)
     + ticketPurchases.filter(tp => tp.splitPayment).reduce((s, tp) => s + Number(tp.cardPortion || 0), 0);
-  const tpTotal = ticketPurchases.reduce((s, tp) => s + Number(tp.amount || 0), 0);
-  const tpTipTotal = ticketPurchases.reduce((s, tp) => s + Number(tp.tip || 0), 0);
+  // Paid from a gift card ("giftcard"): no money today, so left out of the money totals.
+  const tpTotal = ticketPurchases.filter(tp => tp.paymentType !== "giftcard").reduce((s, tp) => s + Number(tp.amount || 0), 0);
+  const tpTipTotal = ticketPurchases.filter(tp => tp.tipPaymentType !== "giftcard").reduce((s, tp) => s + Number(tp.tip || 0), 0);
   const tpTipCash = ticketPurchases.filter(tp => tp.tipPaymentType === "cash" || !tp.tipPaymentType).reduce((s, tp) => s + Number(tp.tip || 0), 0);
   const tpTipCard = ticketPurchases.filter(tp => tp.tipPaymentType === "card").reduce((s, tp) => s + Number(tp.tip || 0), 0);
   // Inline purchases recorded inside appointment cards
@@ -1614,8 +1615,8 @@ export default function SpaDailySheet() {
   });
   ticketPurchases.forEach(tp => {
     addMoneyEvent(tp.clientName ? `${tp.clientName} (ticket purchase)` : "Ticket Purchase",
-      tp.amount, tp.splitPayment, tp.paymentType, tp.cashPortion, tp.cardPortion,
-      tp.tip, false, tp.tipPaymentType || (Number(tp.tip || 0) > 0 ? "cash" : ""), 0, 0);
+      tp.paymentType === "giftcard" ? 0 : tp.amount, tp.splitPayment, tp.paymentType === "giftcard" ? "" : tp.paymentType, tp.cashPortion, tp.cardPortion,
+      tp.tipPaymentType === "giftcard" ? 0 : tp.tip, false, tp.tipPaymentType === "giftcard" ? "" : (tp.tipPaymentType || (Number(tp.tip || 0) > 0 ? "cash" : "")), 0, 0);
   });
   retails.forEach(r => {
     addMoneyEvent(r.item || "Retail", r.price, false, r.paymentType, 0, 0, 0, false, "", 0, 0);
@@ -5288,7 +5289,8 @@ function DepositModal({ deposit, onSave, onDelete, onClose }) {
 function TicketPurchaseModal({ tp, onSave, onDelete, onClose }) {
   const [form, setForm] = useState({ ...tp });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
-  const payTypes = [["cash","💵 Cash"],["card","💳 Card"]];
+  // "giftcard" = paid from a gift card bought earlier: a ticket sale, but no money today.
+  const payTypes = [["cash","💵 Cash"],["card","💳 Card"],["giftcard","🎁 Gift Card"]];
   const [errors, setErrors] = useState([]);
   const handleSave = () => {
     const errs = [];

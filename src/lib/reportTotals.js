@@ -89,6 +89,7 @@ export function computeDayTotals(data) {
     + ticketPurchases.filter(tp => tp.splitPayment).reduce((s,tp) => s + Number(tp.cashPortion||0), 0);
   const tpCard = ticketPurchases.filter(tp => !tp.splitPayment && tp.paymentType === "card").reduce((s,tp) => s + Number(tp.amount||0), 0)
     + ticketPurchases.filter(tp => tp.splitPayment).reduce((s,tp) => s + Number(tp.cardPortion||0), 0);
+  // tpCash/tpCard above already skip paymentType "giftcard" (paid from a gift card: no money today).
   const tpTipCash = ticketPurchases.filter(tp => tp.tipPaymentType === "cash" || !tp.tipPaymentType).reduce((s,tp) => s + Number(tp.tip||0), 0);
   const tpTipCard = ticketPurchases.filter(tp => tp.tipPaymentType === "card").reduce((s,tp) => s + Number(tp.tip||0), 0);
   const inlineNewTicketAppts = appts.filter(a => (a.purchaseTags||[]).includes("newTicket"));
