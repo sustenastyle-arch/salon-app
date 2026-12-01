@@ -51,6 +51,19 @@ const excluded = result.excluded.map(e => {
   const fv = firstVisit[clientKey(e.client)];
   return { ...e, type: e.customerType, note: fv === e.date ? "リピーター(7月以降の記録ではこの日が初来店。オーナー確認済みならこのまま)" : `リピーター(初来店 ${fmtDate(fv)})` };
 });
+// Notes from the owner for the payroll office, keyed "YYYY-MM-DD|client name (lower case)".
+// PRICE_NOTES replaces the automatic price check, SALE_NOTES fills the 説明 column.
+const PRICE_NOTES = {
+  "2026-11-17|jane son": "✅ 新規$20オフ + 口コミ$10オフ×2人(Jane SonさんとGrace Fettermanさん)= $40引き",
+  "2026-11-17|matt hickson": "✅ 2回目の来店なので$20オフなし(定価)",
+  "2026-11-29|simona laiu": "✅ 新規$20オフ + 口コミ$10オフ = $30引き",
+};
+const SALE_NOTES = {
+  "2026-11-17|jane son": "Grace Fettermanさん(Maiさん担当)とペアで来店したので、MegumiさんとMaiさんで分けています。",
+  "2026-11-17|matt hickson": "11/17はAyaさんが担当しましたが、初めての来店(10/27)から1か月以内の購入です。1か月以内に戻って買ったお客様も今回は5%の対象なので、初めての来店のときに担当したHiromiさんとMegumiさんに付けています。Raychel Hamadoさんとペアで1枚のチケットを2人で使うので、90分ずつで半分にしています。",
+  "2026-11-29|simona laiu": "初めての来店(11/27)から1か月以内の購入です。どちらの日もMakiさんが担当しました。",
+};
+
 // Every new client gets $20 off list, ticket packages included. A different price is most
 // likely the $20 forgotten, so the office can check it with the staff member.
 const priceCheck = (ticket, amount) => {
@@ -98,9 +111,9 @@ for (const s of sales) for (const x of s.staff) {
 }
 
 const ws = wb.addWorksheet("まとめ");
-ws.columns = [{ width: 8 }, { width: 22 }, { width: 6 }, { width: 11 }, { width: 12 }, { width: 11 }, { width: 10 }, { width: 8 }, { width: 8 }, { width: 11 }, { width: 46 }, { width: 34 }];
+ws.columns = [{ width: 8 }, { width: 22 }, { width: 6 }, { width: 11 }, { width: 12 }, { width: 11 }, { width: 10 }, { width: 8 }, { width: 8 }, { width: 11 }, { width: 46 }, { width: 40 }, { width: 60 }];
 ws.addRow([title]).font = { bold: true, size: 14 };
-ws.addRow(["新規のお客様(NL/NT)がチケットを買ったとき、チップを除いたチケット代の5%を、その日にそのお客様を担当した時間(分)の割合で分けます。"]);
+ws.addRow(["新規のお客様(NL/NT)がチケットを買ったとき、チップを除いたチケット代の5%を、その日にそのお客様を担当した時間(分)の割合で分けます。初めての来店から1か月以内に戻って買ったお客様も対象で、その場合は初めての来店のときに担当したスタッフに付けます。"]);
 ws.addRow(["コースごとの金額と割合は「コース別早見表」のシートにあります。「価格チェック」に⚠️が出ているものは、$20オフのし忘れの可能性があるので、スタッフに確認してください。"]);
 ws.addRow([]);
 ws.addRow(["■ スタッフ別 合計(お給料に足す金額)"]).font = { bold: true, size: 12 };
@@ -112,11 +125,14 @@ const sumRow = ws.addRow(["合計", r2(Object.values(totals).reduce((s, v) => s 
 sumRow.font = { bold: true }; sumRow.getCell(2).numFmt = money;
 ws.addRow([]);
 ws.addRow(["■ 販売ごとの明細"]).font = { bold: true, size: 12 };
-head(ws.addRow(["日付", "お客様", "種類", "チケット", "チケット代(チップ除く)", "5%", "スタッフ", "分", "割合", "インセンティブ", "担当した内容", "価格チェック(新規は$20オフ)"]));
+head(ws.addRow(["日付", "お客様", "種類", "チケット", "チケット代(チップ除く)", "5%", "スタッフ", "分", "割合", "インセンティブ", "担当した内容", "価格チェック(新規は$20オフ)", "説明"]));
 for (const s of sales) {
+  const key = `${s.date}|${norm(s.client)}`;
   s.staff.forEach((x, i) => {
-    const check = s.listAmount != null ? `✅ ギフトカード割引後の実際の支払い(定価$${s.listAmount} × ${(s.amount / s.listAmount).toFixed(4)})` : priceCheck(s.ticket, s.amount);
-    const row = ws.addRow(i === 0 ? [fmtDate(s.date), s.client, s.type, s.ticket, s.amount, s.pot, x.t, x.m, x.share, x.amount, x.what, check] : ["", "", "", "", "", "", x.t, x.m, x.share, x.amount, x.what, ""]);
+    const check = PRICE_NOTES[key] || (s.listAmount != null ? `✅ ギフトカード割引後の実際の支払い(定価$${s.listAmount} × ${(s.amount / s.listAmount).toFixed(4)})` : priceCheck(s.ticket, s.amount));
+    const note = SALE_NOTES[key] || (s.creditDate && s.creditDate !== s.date ? `初めての来店(${fmtDate(s.creditDate)})から1か月以内の購入なので、その日に担当したスタッフに付けています。` : "");
+    const row = ws.addRow(i === 0 ? [fmtDate(s.date), s.client, s.type, s.ticket, s.amount, s.pot, x.t, x.m, x.share, x.amount, x.what, check, note] : ["", "", "", "", "", "", x.t, x.m, x.share, x.amount, x.what, "", ""]);
+    if (i === 0) row.getCell(13).alignment = { wrapText: true, vertical: "top" };
     row.getCell(5).numFmt = money; row.getCell(6).numFmt = money; row.getCell(9).numFmt = "0.0%"; row.getCell(10).numFmt = money;
     if (i === 0 && check.startsWith("⚠️")) row.getCell(12).font = { color: { argb: "FFC00000" }, bold: true };
     if (i === s.staff.length - 1) row.eachCell({ includeEmpty: true }, c => { c.border = { bottom: { style: "hair" } }; });
