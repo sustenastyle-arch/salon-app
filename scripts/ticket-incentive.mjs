@@ -39,7 +39,7 @@ const partJa = (p) => ({ body: `ボディ(${p.name})`, machine: "マシン", ser
 
 const result = computeTicketIncentives(days, start, end);
 const sales = result.sales.map(s => ({
-  date: s.date, client: s.client, type: s.customerType, ticket: s.ticket, amount: s.amount, pot: s.pot, total: s.totalMins,
+  date: s.date, client: s.client, type: s.customerType, ticket: s.ticket, amount: s.amount, listAmount: s.listAmount, pot: s.pot, total: s.totalMins,
   staff: s.staff.map(x => ({ t: x.t, m: x.mins, share: x.share, amount: x.amount, what: x.parts.map(partJa).join(" + ") })),
 }));
 const excluded = result.excluded.map(e => {
@@ -110,7 +110,7 @@ ws.addRow(["■ 販売ごとの明細"]).font = { bold: true, size: 12 };
 head(ws.addRow(["日付", "お客様", "種類", "チケット", "チケット代(チップ除く)", "5%", "スタッフ", "分", "割合", "インセンティブ", "担当した内容", "価格チェック(新規は$20オフ)"]));
 for (const s of sales) {
   s.staff.forEach((x, i) => {
-    const check = priceCheck(s.ticket, s.amount);
+    const check = s.listAmount != null ? `✅ ギフトカード割引後の実際の支払い(定価$${s.listAmount} × ${(s.amount / s.listAmount).toFixed(4)})` : priceCheck(s.ticket, s.amount);
     const row = ws.addRow(i === 0 ? [fmtDate(s.date), s.client, s.type, s.ticket, s.amount, s.pot, x.t, x.m, x.share, x.amount, x.what, check] : ["", "", "", "", "", "", x.t, x.m, x.share, x.amount, x.what, ""]);
     row.getCell(5).numFmt = money; row.getCell(6).numFmt = money; row.getCell(9).numFmt = "0.0%"; row.getCell(10).numFmt = money;
     if (i === 0 && check.startsWith("⚠️")) row.getCell(12).font = { color: { argb: "FFC00000" }, bold: true };
@@ -178,7 +178,7 @@ for (const t of Object.keys(totals).sort()) {
 
 const file = path.join(REPO_ROOT, "..", `チケットインセンティブ_${start}_${end}.xlsx`);
 await wb.xlsx.writeFile(file);
-console.log("SALES"); for (const s of sales) console.log(fmtDate(s.date), s.client, s.type, s.ticket, "$" + s.amount, "5%=$" + s.pot, s.staff.map(x => `${x.t} ${x.m}/${s.total}分 $${x.amount}`).join(" | "), "|", priceCheck(s.ticket, s.amount));
+console.log("SALES"); for (const s of sales) console.log(fmtDate(s.date), s.client, s.type, s.ticket, "$" + s.amount, "5%=$" + s.pot, s.staff.map(x => `${x.t} ${x.m}/${s.total}分 $${x.amount}`).join(" | "), "|", s.listAmount != null ? `GC割引後 (定価$${s.listAmount})` : priceCheck(s.ticket, s.amount));
 console.log("TOTALS", JSON.stringify(totals));
 console.log("EXCLUDED"); for (const e of excluded) console.log(fmtDate(e.date), e.client, e.type, e.ticket, "$" + e.amount, e.note);
 console.log("Saved:", file);

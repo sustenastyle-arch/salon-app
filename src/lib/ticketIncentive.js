@@ -28,6 +28,15 @@ export const TICKET_INCENTIVE_CREDITS = [
     note: "couple sharing one IP-90-5, split as one 90-min session each (Hiromi: Matt, Megumi: Raychel)" },
 ];
 
+// Tickets paid with a discounted gift card: the sheet records the list price (that's what came off
+// the card), but the incentive is on what the client actually paid (owner, 2026-11-30). `amount`
+// replaces the sheet's amount for that one sale.
+export const TICKET_INCENTIVE_PAID_AMOUNTS = [
+  // Gift card …1934: $1,643 of value bought for $1,458.70 (×0.88783), spread over both tickets.
+  { date: "2026-11-29", client: "Andrea Tinocoharo", ticket: "IP-90-3", amount: 401.30, note: "gift card $1,643 bought for $1,458.70: $452 × 0.8878" },
+  { date: "2026-11-29", client: "Andrea Tinocoharo", ticket: "WL-75-5", amount: 814.14, note: "gift card $1,643 bought for $1,458.70: $917 × 0.8878" },
+];
+
 const n = (x) => Number(x || 0);
 const r2 = (x) => Math.round(x * 100) / 100;
 const norm = (s) => (s || "").toLowerCase().trim().replace(/\s+/g, " ");
@@ -105,7 +114,9 @@ export function computeTicketIncentives(days, start, end) {
     const campaign = campaignFor(date);
     if (!campaign) continue;
     for (const a of days[date]?.appointments || []) {
-      for (const sale of ticketSalesOf(a)) {
+      for (const sale0 of ticketSalesOf(a)) {
+        const paid = TICKET_INCENTIVE_PAID_AMOUNTS.find(p => p.date === date && norm(p.client) === norm(a.clientName) && p.ticket === sale0.ticket);
+        const sale = paid ? { ...sale0, amount: paid.amount, listAmount: sale0.amount, paidNote: paid.note } : sale0;
         const base = { date, client: (a.clientName || "").trim(), customerType: a.customerType || "", ...sale };
         const override = TICKET_INCENTIVE_CREDITS.find(o => o.date === date && norm(o.client) === norm(a.clientName));
         let staff, creditDate = null, creditNote = "";
