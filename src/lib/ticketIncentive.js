@@ -113,8 +113,16 @@ export function computeTicketIncentives(days, start, end) {
   for (const date of Object.keys(days).filter(d => d >= start && d <= end).sort()) {
     const campaign = campaignFor(date);
     if (!campaign) continue;
-    for (const a of days[date]?.appointments || []) {
-      for (const sale0 of ticketSalesOf(a)) {
+    // A ticket bought at the desk with no treatment that day (the standalone ticket purchase
+    // section) is a sale too. It has no card that day, so it can only count through a new-client
+    // visit within FIRST_VISIT_WINDOW_DAYS (or a same-day new-client card).
+    const standalone = (days[date]?.ticketPurchases || []).filter(t => n(t.amount) > 0).map(t => {
+      const sameDay = (days[date]?.appointments || []).find(a => !a.isCavSlot && norm(a.clientName) === norm(t.clientName));
+      return { clientName: t.clientName, customerType: sameDay?.customerType || "", standalone: true,
+        sales: [{ ticket: t.ticketMenu || "", amount: n(t.amount), tip: n(t.tip) }] };
+    });
+    for (const a of [...(days[date]?.appointments || []), ...standalone]) {
+      for (const sale0 of a.standalone ? a.sales : ticketSalesOf(a)) {
         const paid = TICKET_INCENTIVE_PAID_AMOUNTS.find(p => p.date === date && norm(p.client) === norm(a.clientName) && p.ticket === sale0.ticket);
         const sale = paid ? { ...sale0, amount: paid.amount, listAmount: sale0.amount, paidNote: paid.note } : sale0;
         const base = { date, client: (a.clientName || "").trim(), customerType: a.customerType || "", ...sale };
