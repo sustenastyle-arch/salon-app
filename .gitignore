@@ -27,3 +27,6 @@ dist-ssr
 *.sw?
 .vercel
 .env*
+
+# payroll-audit.mjs --when-locked: last audited period end
+.payroll-audit-done

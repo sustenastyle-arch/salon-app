@@ -218,10 +218,13 @@ Maki's minutes against this table in every payroll audit.
 ### Payroll audit (15th and month-end, automatic)
 
 Staff are paid on the 15th and at month-end from the day sheets. Windows Task Scheduler on the
-owner's PC (task "DrBody Payroll Audit") runs `payroll-audit.bat` → `scripts/payroll-audit.mjs` at
-21:00 on the 15th and on the last day of the month, so the owner can do payroll right after. If
-the PC was off, it runs at the next start-up and still picks the period just ended. A day not
-locked by 21:00 shows up as unlocked; re-run the .bat after locking it. It is read-only and writes `給料チェック_<start>_<end>.txt` to the
+owner's PC (task "DrBody Payroll Audit") runs `payroll-audit-watch.vbs` (no console window) →
+`payroll-audit.bat --when-locked` → `scripts/payroll-audit.mjs` every 10 minutes. It does nothing
+until the period's last day (the 15th or month-end) is locked, i.e. the day is closed and the sales
+report drafted (owner, 2026-11-30; it used to run at a fixed 21:00). Then it runs once and writes
+that period's end date to `.payroll-audit-done` (gitignored) so it doesn't run again. If the PC was
+off, it runs at the next tick after start-up. Another day in the period that isn't locked yet shows
+up as unlocked; re-run the .bat after locking it. It is read-only and writes `給料チェック_<start>_<end>.txt` to the
 Desktop, then opens it in Notepad. To run it by hand: `node scripts/payroll-audit.mjs 2026-11-01 2026-11-15`.
 
 Staff are paid their **tips**, not the service amount, so a tip error is a pay error. Maki is

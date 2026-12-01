@@ -1,5 +1,7 @@
-// Payroll audit for one pay period (1st–15th or 16th–end of month), run automatically by
-// Windows Task Scheduler at 9pm on the 15th and the last day of the month (see payroll-audit.bat and CLAUDE.md
+// Payroll audit for one pay period (1st–15th or 16th–end of month), run automatically once
+// the period's last day (the 15th or month-end) is locked, i.e. right after the day is closed and
+// the sales report drafted. Windows Task Scheduler runs it every 10 minutes with --when-locked;
+// it does nothing until that day is locked, then runs once (see payroll-audit.bat and CLAUDE.md
 // "Payroll audit"). Every check here comes from a real mistake found in a past audit, so
 // don't drop one as "never fires" — it never fires because it's being watched.
 //
@@ -9,6 +11,7 @@
 //   node scripts/payroll-audit.mjs                 # period that just ended (by today's date)
 //   node scripts/payroll-audit.mjs 2026-11-01 2026-11-15
 //   node scripts/payroll-audit.mjs ... --no-open   # don't open Notepad
+//   node scripts/payroll-audit.mjs --when-locked   # Task Scheduler: run only once the period's last day is locked, once per period
 import fs from "fs";
 import path from "path";
 import { spawn } from "child_process";
@@ -38,13 +41,14 @@ const $ = (x) => `$${r2(x).toFixed(2)}`;
 // ---- period ----
 const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const noOpen = process.argv.includes("--no-open");
+const whenLocked = process.argv.includes("--when-locked");
 const ymd = (d) => d.toISOString().slice(0, 10);
 const hawaiiToday = new Date(Date.now() - 10 * 3600e3);
 let start, end;
 if (args.length === 2) [start, end] = args;
 else {
-  // Scheduled for 9pm on the 15th and on the last day of the month, but a missed run fires at
-  // the next start-up, so a late run (e.g. the 16th or the 1st) still audits the period just paid.
+  // The latest period that ends today or earlier: on the 15th/month-end that's the period ending
+  // today, and a late run (e.g. the 16th or the 1st, PC was off) still audits the period just paid.
   const y = hawaiiToday.getUTCFullYear(), m = hawaiiToday.getUTCMonth(), day = hawaiiToday.getUTCDate();
   const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   if (day === lastDay) { start = ymd(new Date(Date.UTC(y, m, 16))); end = ymd(new Date(Date.UTC(y, m, lastDay))); }
@@ -59,6 +63,16 @@ const redis = async (cmd) => {
   const r = await fetch(env.KV_REST_API_URL, { method: "POST", headers: { Authorization: `Bearer ${env.KV_REST_API_TOKEN}` }, body: JSON.stringify(cmd) });
   return (await r.json()).result;
 };
+// --when-locked (Task Scheduler, every 10 min): wait until the period's last day is locked, then
+// run once. The marker file remembers which period was already audited.
+const DONE_FILE = path.join(REPO_ROOT, ".payroll-audit-done");
+if (whenLocked) {
+  const done = fs.existsSync(DONE_FILE) ? fs.readFileSync(DONE_FILE, "utf8").trim() : "";
+  if (done === end) process.exit(0);
+  const last = await redis(["GET", "spa-sheet-" + end]);
+  if (!last || !JSON.parse(last).locked) process.exit(0);
+}
+
 // Also load the 30 days before the period, to catch a card copied in from an earlier day.
 const lookback = [];
 for (let d = new Date(start + "T12:00:00Z"), i = 0; i < 30; i++) { d.setUTCDate(d.getUTCDate() - 1); lookback.push(ymd(d)); }
@@ -334,4 +348,5 @@ const file = path.join(OUT_DIR, `給料チェック_${start}_${end}.txt`);
 fs.writeFileSync(file, "﻿" + text, "utf8");
 console.log(text);
 console.log(`\nSaved: ${file}`);
+if (whenLocked) fs.writeFileSync(DONE_FILE, end, "utf8");
 if (!noOpen) spawn("notepad.exe", [file], { detached: true, stdio: "ignore" }).unref();
