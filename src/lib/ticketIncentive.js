@@ -26,6 +26,9 @@ export const TICKET_INCENTIVE_CREDITS = [
   { date: "2026-11-17", client: "Matt Hickson", creditDate: "2026-10-27", creditClients: ["Matt Hickson", "Raychel Hamado"],
     minutes: { Hiromi: 90, Megumi: 90 },
     note: "couple sharing one IP-90-5, split as one 90-min session each (Hiromi: Matt, Megumi: Raychel)" },
+  // Owner, 2026-11-30: Jane Son came with Grace Fetterman (Mai, 9:15) as a pair, so Megumi and Mai split it.
+  { date: "2026-11-17", client: "Jane Son", creditDate: "2026-11-17", creditClients: ["Jane Son", "Grace Fetterman"],
+    note: "pair with Grace Fetterman (Megumi: Jane, Mai: Grace)" },
 ];
 
 // Tickets paid with a discounted gift card: the sheet records the list price (that's what came off
