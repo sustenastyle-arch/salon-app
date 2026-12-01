@@ -31,8 +31,13 @@ for (let d = new Date("2026-07-01T12:00:00Z"); d <= new Date(end + "T12:00:00Z")
 const res = await (await fetch(env.KV_REST_API_URL, { method: "POST", headers: { Authorization: `Bearer ${env.KV_REST_API_TOKEN}` }, body: JSON.stringify(["MGET", ...dates.map(d => "spa-sheet-" + d)]) })).json();
 const days = {};
 dates.forEach((d, i) => { if (res.result[i]) days[d] = JSON.parse(res.result[i]); });
+// The same client saved under different spellings on different days, so the first visit is found.
+const CLIENT_ALIASES = {
+  "codey apaka": "coney apaka", "covey apaka": "coney apaka",
+};
+const clientKey = (s) => CLIENT_ALIASES[norm(s)] || norm(s);
 const firstVisit = {};
-for (const d of dates) for (const a of days[d]?.appointments || []) if (!a.isCavSlot && a.clientName) firstVisit[norm(a.clientName)] ??= d;
+for (const d of dates) for (const a of days[d]?.appointments || []) if (!a.isCavSlot && a.clientName) firstVisit[clientKey(a.clientName)] ??= d;
 
 const fmtDate = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 const partJa = (p) => ({ body: `ボディ(${p.name})`, machine: "マシン", service: p.name, addon: `追加 ${p.name}`, addonMachine: `追加 ${p.name} マシン` }[p.kind]) + ` ${p.mins}分`;
@@ -43,7 +48,7 @@ const sales = result.sales.map(s => ({
   staff: s.staff.map(x => ({ t: x.t, m: x.mins, share: x.share, amount: x.amount, what: x.parts.map(partJa).join(" + ") })),
 }));
 const excluded = result.excluded.map(e => {
-  const fv = firstVisit[norm(e.client)];
+  const fv = firstVisit[clientKey(e.client)];
   return { ...e, type: e.customerType, note: fv === e.date ? "リピーター(7月以降の記録ではこの日が初来店。オーナー確認済みならこのまま)" : `リピーター(初来店 ${fmtDate(fv)})` };
 });
 // Every new client gets $20 off list, ticket packages included. A different price is most
