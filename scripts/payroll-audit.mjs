@@ -238,6 +238,12 @@ for (const d of periodDays) {
         if (isWL) {
           if (cav) { expect = L - 40; why = `マシン${cav} 40分`; }
           else if (DUAL.includes(who)) { expect = L; why = "一人で全部"; }
+          // Two companions both booked Weight Loss at the same time, one with a massage-only
+          // therapist and one with a machine therapist working alone: the two staff share both
+          // clients and each client's card goes to one of them (owner, 2026-11-30, 11/22 Cynthia
+          // Park / Jennifer Hahn). Not a missing machine therapist.
+          else if (appts.some(x => x !== a && !x.isCavSlot && x.startTime === a.startTime && !x.cavTherapist
+            && CAV.includes(x.therapist) && /weight\s*loss|\bWL-/i.test(`${x.serviceName || ""} ${x.ticketMenu || ""}`))) {}
           else add(S.noMachine, `${md} ${who} ${label} ${svc}(${who}さんはマッサージだけ。マシンはだれ?)`);
         } else {
           if (cav && L >= 90) { expect = L - 15; why = `マシン${cav} 15分`; }

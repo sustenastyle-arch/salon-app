@@ -250,6 +250,10 @@ Business rules the checks assume (from the owner):
 - A card with only one staff member on it (no `cavTherapist`) means that person did the whole
   course alone. This holds for every staff member, including massage-only staff (Maki, Hiromi, Aya) on IP / Lymphatic 90 and 120.
   Don't ask about these. Square bookings never show the machine therapist, so the sheet is the only source.
+- Two companions sometimes both book Weight Loss at the same time, one with a massage-only
+  therapist and one with a machine therapist. The two staff share both clients, and each client's
+  card goes to one of them, with no `cavTherapist` (e.g. 11/22/2026 Cynthia Park, Maki 90 min /
+  Jennifer Hahn, Betsy 90 min). This is fine, and the audit doesn't flag it.
 - Real use (and app-based payroll) started 2026-07-01. June's days are test data.
 
 Already-paid periods are reported and not corrected unless the owner asks. Don't edit locked
