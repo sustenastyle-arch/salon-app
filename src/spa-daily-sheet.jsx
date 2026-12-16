@@ -844,8 +844,11 @@ export default function SpaDailySheet() {
       // A Square-synced card nobody filled in is either a visit someone forgot to enter or a
       // cancellation left on the sheet — either way it still counts as a client (and was found
       // hiding outside the visible hours more than once), so it has to be filled in or deleted.
+      // A visit paid in full on an earlier day (depositPaidDate, e.g. 12/15/2026 Sheena Fredrick,
+      // paid 12/12 as Forgotten Entries) is $0 today on purpose, so it isn't empty.
       const emptyCards = appointments.filter(a => !a.isCavSlot && !Number(a.price || 0) && !Number(a.tip || 0)
-        && !Number(a.packagePrice || 0) && !Number(a.newTicketAmount || 0));
+        && !Number(a.packagePrice || 0) && !Number(a.newTicketAmount || 0)
+        && !Number(a.depositApplied || 0) && !a.depositPaidDate);
       if (emptyCards.length > 0) {
         window.alert(`This day can't be locked yet — ${emptyCards.length} card${emptyCards.length > 1 ? "s have" : " has"} no amounts entered:\n\n`
           + emptyCards.map(a => `・${a.startTime || "?"} ${a.therapist || "(no therapist)"} — ${a.clientName || "(no name)"}`).join("\n")
@@ -2822,6 +2825,15 @@ function ApptCard({ appt, onClick, allAppointments }) {
             )}
             {dep > 0 && (
               <div style={{ color: "#2E7D32", fontSize: 13 }}>💰Deposit ${dep} paid (not included in today's total received){depDate ? ` ${depDate}` : ""}</div>
+            )}
+            {/* Paid in full on an earlier day (money and staff credit are on that day, e.g. as a
+                Forgotten Entry): the card is $0 today, so say so on the card itself, notes
+                included — otherwise it looks like a visit nobody entered. */}
+            {!isSameDay && dep <= 0 && depDate && dispSvc <= 0 && dispTip <= 0 && (
+              <div style={{ color: "#2E7D32", fontSize: 13, fontWeight: 700, background: "#E8F5E9", borderRadius: 6, padding: "2px 6px", marginTop: 2 }}>
+                💳 Paid {depDate.slice(5).replace("-", "/")} ($0 today)
+                {appt.notes && <div style={{ fontSize: 12, fontWeight: 400 }}>{appt.notes}</div>}
+              </div>
             )}
             {gc > 0 && (
               <div style={{ color: "#2E7D32", fontSize: 13 }}>
