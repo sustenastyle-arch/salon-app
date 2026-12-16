@@ -255,7 +255,7 @@ for (const d of periodDays) {
     }
 
     const money = n(a.price) + n(a.tip) + n(a.newTicketAmount) + n(a.packagePrice) + (a.addons || []).reduce((x, y) => x + n(y.price) + n(y.tip), 0) + getRetailItems(a).reduce((x, it) => x + n(it.amount), 0);
-    if (!money && !a.isTicket && !a.isGiftCard && !a.isPromo && !n(a.depositApplied) && !n(a.giftCardUsed)) add(S.empty, `${md} ${who} ${label} ${svc}(キャンセルなら削除、来店なら金額を入力)`);
+    if (!money && !a.isTicket && !a.isGiftCard && !a.isPromo && !n(a.depositApplied) && !a.depositPaidDate && !n(a.giftCardUsed)) add(S.empty, `${md} ${who} ${label} ${svc}(キャンセルなら削除、来店なら金額を入力)`);
     if (n(a.tip) < 0 || n(a.price) < 0) add(S.tip, `${md} ${who} ${label} マイナスの金額`);
     else if (n(a.tip) >= 80 || (n(a.price) > 0 && n(a.tip) > n(a.price) * 0.5)) add(S.tip, `${md} ${who} ${label} 料金${$(n(a.price))} チップ${$(n(a.tip))}`);
 

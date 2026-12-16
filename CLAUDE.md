@@ -287,7 +287,15 @@ category, and on the sheet it's a treatment card with 🧪 Staff Practice ticked
 - it has no customer type;
 - it's left out of 客数 (`computeDayTotals`, the in-app summary), the customer stats, the ticket
   incentive, and `monthly-stats.mjs` visits;
-- its minutes are never paid time, so Maki's payroll minutes are 0 for it (owner, 2026-11-16).
+- its minutes are never paid time, so Maki's payroll minutes are 0 for it (owner, 2026-11-16);
+- its amount is the shop's sales, not the staff member's own sales: `PayrollTab` shows $0 service
+  on its row (and its add-ons) and keeps the amount in the notes, while the sales report and the
+  Square check still count it (owner, 2026-12-15).
+
+A model treatment that staff do as training (e.g. ProCell on a model, $125, no tip) is entered
+the same way, as a 🧪 card under one of the staff who was working that day; list everyone who
+practiced in the client name. Staff who came only for training aren't ticked as working. Don't
+enter it as 社販.
 
 Any new place that counts clients or visits must skip `isStaffPractice` too. Before
 2026-11-16 this was a 社販 entry ("ProCell Staff"); days saved earlier keep it that way.
