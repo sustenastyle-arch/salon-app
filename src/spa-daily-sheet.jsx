@@ -6298,6 +6298,11 @@ function PayrollTab() {
       // (defaults to this same therapist, but staff can reassign it to someone else who actually
       // received it).
       svc += Number(a.extraPrice || 0);
+      // A 🧪 Staff Practice card is the shop's treatment sales (sales report, Square check), but
+      // not that staff member's own sales (owner, 2026-12-15): the payroll row shows $0 service
+      // and the amount only in the notes.
+      const practiceAmount = a.isStaffPractice ? svc : 0;
+      if (a.isStaffPractice) svc = 0;
       const tip = Number(a.tip || 0);
       const isCard = a.paymentType === "card";
       const isTipCard = a.tipPaymentType === "card";
@@ -6315,7 +6320,7 @@ function PayrollTab() {
         tip,
         paymentType: a.isGiftCard || a.isPromo ? "gc" : a.paymentType,
         tipPaymentType: a.isGiftCard || a.isPromo ? "gc" : a.tipPaymentType,
-        notes: [a.isStaffPractice ? `🧪 Staff practice (${a.duration || 0}min, not paid time)` : "", a.notes || "", moneyNote(a), a.isPromo ? "📸Complimentary PR" : ""].filter(Boolean).join("　"),
+        notes: [a.isStaffPractice ? `🧪 Staff practice (${a.duration || 0}min, not paid time; ${formatCurrency(practiceAmount)} is shop sales, not staff sales)` : "", a.notes || "", moneyNote(a), a.isPromo ? "📸Complimentary PR" : ""].filter(Boolean).join("　"),
       });
       byTherapist[t].totalService += svc;
       byTherapist[t].totalTip += tip;
@@ -6438,6 +6443,7 @@ function PayrollTab() {
 
         const pushRow = (t, svc, tip, dur, noteSuffix) => {
           if (!t || !byTherapist[t]) return;
+          if (a.isStaffPractice) svc = 0; // shop sales, not staff sales (see the main card above)
           // Skip only if no explicit therapist AND no price (pure label with no data)
           if (!addonTherapist && svc + tip === 0) return;
           byTherapist[t].rows.push({
