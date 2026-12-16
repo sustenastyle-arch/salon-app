@@ -741,6 +741,18 @@ export default function SpaDailySheet() {
     return true;
   };
 
+  // For a Square sync (bookings, gift cards, deposits): true if the date was switched while the
+  // fetch was in flight. Its results belong to the date it was started on, but stateRef now holds
+  // the newly opened day, so merging would put the old day's records on the new day's screen,
+  // where the next edit saves them. Real case: a booking sync started on 12/2/2026 finished after
+  // switching to 12/3, and 12/2's bookings showed up on 12/3 (9 were deleted by hand, 2 of Meggy's
+  // stayed as $0 cards).
+  const switchedDayDuringFetch = () => {
+    if (currentDateRef.current === date && loadedDateRef.current === date) return false;
+    showToast(`Cancelled: the date was changed while fetching from Square. Open ${date} and fetch again.`, "error");
+    return true;
+  };
+
   // A day that has never been saved before legitimately has serverNow === null (no conflict,
   // just nothing there yet) — that's indistinguishable from "return null" meaning "conflict
   // detected" unless a separate sentinel is used. Reusing null for both meant every first save
@@ -916,6 +928,7 @@ export default function SpaDailySheet() {
 
         // Read the latest state via the ref, not the closure — a manual edit made while this
         // fetch was in flight would otherwise get silently overwritten/lost here.
+        if (switchedDayDuringFetch()) return;
         const cur = stateRef.current;
         // If the day got locked while this fetch was in flight, abort instead of writing —
         // otherwise this save (using a `locked: false` closure from before the lock happened)
@@ -973,8 +986,11 @@ export default function SpaDailySheet() {
       console.error("Square sync error:", e);
       setSquareStatus("Square connection error. Please enter manually.");
       showToast("Connection error", "error");
+    } finally {
+      // In finally: the early returns above (day locked / date switched mid-fetch) used to leave
+      // the button stuck on loading.
+      setSquareLoading(false);
     }
-    setSquareLoading(false);
   };
 
   // Pull today's online e-gift-card purchases from Square (no client name, amount only)
@@ -992,6 +1008,7 @@ export default function SpaDailySheet() {
       const activities = data.activities || [];
       // Read the latest state via the ref, not the closure — a manual edit made while this
       // fetch was in flight would otherwise get silently overwritten/lost here.
+      if (switchedDayDuringFetch()) return;
       const cur = stateRef.current;
       // If the day got locked while this fetch was in flight, abort instead of writing —
       // otherwise this save (using a `locked: false` closure from before the lock happened)
@@ -1050,6 +1067,7 @@ export default function SpaDailySheet() {
       const found = data.deposits || [];
       // Read the latest state via the ref, not the closure — a manual edit made while this
       // fetch was in flight would otherwise get silently overwritten/lost here.
+      if (switchedDayDuringFetch()) return;
       const cur = stateRef.current;
       // If the day got locked while this fetch was in flight, abort instead of writing —
       // otherwise this save (using a `locked: false` closure from before the lock happened)
