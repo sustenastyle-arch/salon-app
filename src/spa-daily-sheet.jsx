@@ -1823,58 +1823,13 @@ export default function SpaDailySheet() {
             <div style={{ fontSize: 11, color: "#999", marginTop: 8 }}>
               ※ Cash tips aren't broken out separately on Square's side, so they're excluded from this check (only the cash total is compared).
             </div>
-            {/* Full itemized Square transaction list — lets staff scan every payment one by one
-                the way they already do by hand when tracking down a mismatch (treatment/tip/total
-                per transaction), instead of only seeing amounts buried inside the "unmatched"
-                lists below with no breakdown. */}
-            {(reconcileResult.payments || []).length > 0 && (() => {
-              const totalAmount = r2(reconcileResult.payments.reduce((s, p) => s + p.amount, 0));
-              const totalTip = r2(reconcileResult.payments.reduce((s, p) => s + p.tip, 0));
-              const totalTreatment = r2(totalAmount - totalTip);
-              return (
-                <div style={{ marginTop: 12, background: "#F7F4EE", borderRadius: 8, padding: 10 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "#5D4037", marginBottom: 6 }}>
-                    🧾 All Square Transactions This Day ({reconcileResult.payments.length})
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 280, overflowY: "auto" }}>
-                    {reconcileResult.payments.map((p, i) => {
-                      const treatment = r2(p.amount - p.tip);
-                      // A tip made of more than one component (e.g. a ticket sale's own bundled
-                      // tip plus a separate top-up "Tip" line item rung up after the fact) is
-                      // shown broken out instead of collapsed into one number, so staff can see
-                      // exactly why the tip is what it is.
-                      const tipText = p.tipBreakdown
-                        ? p.tipBreakdown.map(t => `Tip ${formatCurrency(t)}`).join(" + ")
-                        : `Tip ${formatCurrency(p.tip)}`;
-                      return (
-                        <div key={i} style={{ fontSize: 12, color: "#3E2723", display: "flex", justifyContent: "space-between", gap: 10, borderBottom: "1px solid #EEE8DD", paddingBottom: 3 }}>
-                          <span>{p.tender === "cash" ? "💵" : p.giftCard ? "🎁" : "💳"} {p.time}{p.giftCard ? " (gift card)" : ""}{p.label ? ` — ${p.label}` : ""}</span>
-                          <span style={{ whiteSpace: "nowrap", fontWeight: 600 }}>
-                            Treatment {formatCurrency(treatment)} + {tipText} = {formatCurrency(p.amount)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginTop: 8, paddingTop: 8, borderTop: "2px solid #D7CCC8", fontSize: 13, fontWeight: 800, color: "#0D4F4F" }}>
-                    <span>Total — This Day's Square Sales</span>
-                    <span style={{ whiteSpace: "nowrap" }}>
-                      Treatment {formatCurrency(totalTreatment)} + Tip {formatCurrency(totalTip)} = {formatCurrency(totalAmount)}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 10, color: "#999", marginTop: 4 }}>
-                    ※ This total is Square's actual recorded sales for the day (cash + card, treatment + tip) — the same figure a Square Sales Report for this date would show, so there's no need to pull a separate report to confirm the day's total.
-                  </div>
-                </div>
-              );
-            })()}
             {/* When staff charge the client's real card for the FULL visit total and only track
                 the gift-card portion internally (rather than redeeming it as a separate Square
                 gift-card tender), Square's own total naturally includes that GC-covered amount —
                 while the sheet deliberately excludes it (it was already counted as revenue on
                 the day the card was originally sold). This is the single most common source of
                 a Card Total mismatch, so it's called out explicitly rather than left for staff
-                to work out each time from the raw payment list above. */}
+                to work out each time by hand. */}
             {squareGiftCardTotal > 0 && (
               <div style={{ fontSize: 11, color: "#5D4037", marginTop: 4, background: "#FFF8E1", borderRadius: 6, padding: "6px 10px" }}>
                 🎁 {formatCurrency(squareGiftCardTotal)} was paid with Square gift cards today. It's left out of Square's card figures above, since that money was already counted when the gift card was sold.
