@@ -224,7 +224,10 @@ for (const d of periodDays) {
     // minutes / machine / empty-card checks don't apply.
     if (a.isStaffPractice) continue;
     const svc = a.serviceName || "";
-    const nameAll = `${svc} ${a.ticketMenu || ""}`;
+    // HIFU (Full Face, $158) can be paid with an Improving Posture 90 ticket (owner, 2026-12-15),
+    // so the ticket menu doesn't say what was done: judge a HIFU card by its service name only.
+    // Real case: 12/01/2026 Catherina Gaines, HIFU 60 min on IP-90-3, flagged as "should be 90".
+    const nameAll = /hifu/i.test(svc) ? svc : `${svc} ${a.ticketMenu || ""}`;
     const isWL = /weight\s*loss|\bWL-/i.test(nameAll), isIP = /posture|\bIP-/i.test(nameAll), isLy = /lymph/i.test(nameAll);
     if (who && !BODY.includes(who) && (isWL || isIP || isLy || /deep|lomi|couple/i.test(svc))) add(S.license, `${md} ${who} がボディ ${label} ${svc}(マッサージのライセンスなし)`);
     const cav = a.cavTherapist;
