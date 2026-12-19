@@ -12,6 +12,7 @@ const TEAM_MEMBER_MAP = {
   'TMHk1qR9eC5ww6WP': 'Mikiko',
   'TMcjDqXaAD9DiqDx': 'Saori',
   'TMesLDj3U4ecnoSa': 'Meggy',
+  'TMwePDcPF3EocdX0': 'Hitomi',
 };
 // Staff whose Square team member ID isn't in TEAM_MEMBER_MAP yet (e.g. a new hire) are
 // matched by their Square first name instead, so their bookings still sync with a therapist.

@@ -380,6 +380,7 @@ function squareBookingsApi(env) {
     'TMHk1qR9eC5ww6WP': 'Mikiko',
     'TMcjDqXaAD9DiqDx': 'Saori',
     'TMesLDj3U4ecnoSa': 'Meggy',
+    'TMwePDcPF3EocdX0': 'Hitomi',
   }
   // Same name-based fallback as api/square-bookings.js for staff not yet in TEAM_MEMBER_MAP.
   const KNOWN_STAFF = [...Object.values(TEAM_MEMBER_MAP), 'Saori']
