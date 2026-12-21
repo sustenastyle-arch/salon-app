@@ -16,7 +16,7 @@ import fs from "fs";
 import path from "path";
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
-import { computeDayTotals, getRetailItems, getStaffPurchaseItems } from "../src/lib/reportTotals.js";
+import { computeDayTotals, getRetailItems, getStaffPurchaseItems, extraTipShares } from "../src/lib/reportTotals.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -199,7 +199,7 @@ for (const d of periodDays) {
       if (x.therapist && n(x.price) + n(x.tip) > 0) off(x.therapist, `追加 ${x.serviceName} (${a.clientName})`);
       if (x.hasCav && x.cavTherapist) off(x.cavTherapist, `追加のマシン ${x.serviceName} (${a.clientName})`);
     }
-    if (n(a.extraTip) > 0) off(a.extraTipTherapist || who, `エキストラチップ ${label} ${$(n(a.extraTip))}`);
+    if (!a.isCavSlot) for (const x of extraTipShares(a)) off(x.t, `エキストラチップ ${label} ${$(x.tip)}`);
     if (who && !THERAPISTS.includes(who)) add(S.off, `${md} "${who}" はスタッフ一覧にない名前 ${label}(お給料に入らない)`);
     if (!who && (n(a.price) || n(a.tip))) add(S.off, `${md} 担当なし ${label} ${$(n(a.price))} チップ${$(n(a.tip))}(だれのお給料にも入らない)`);
 

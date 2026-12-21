@@ -292,3 +292,19 @@ export function computeDayTotals(data) {
     ticketSaleEvents,
   };
 }
+
+// Who gets an appointment's Extra Tip. `extraTip` is always the whole amount the client paid (what
+// every total and the Square check count); `extraTip2` is the part of it that goes to
+// `extraTipTherapist2`, and the first therapist keeps the rest. Only payroll cares about the split.
+export function extraTipShares(a) {
+  const total = Number(a.extraTip || 0);
+  if (total <= 0) return [];
+  const first = a.extraTipTherapist || a.therapist;
+  const second = a.extraTipTherapist2;
+  const share2 = second && second !== first ? Math.min(Number(a.extraTip2 || 0), total) : 0;
+  if (share2 <= 0) return [{ t: first, tip: total, sharedWith: "" }];
+  return [
+    { t: first, tip: Math.round((total - share2) * 100) / 100, sharedWith: second },
+    { t: second, tip: share2, sharedWith: first },
+  ].filter(x => x.tip > 0);
+}

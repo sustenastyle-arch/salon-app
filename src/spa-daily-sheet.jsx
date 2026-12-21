@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 // empty no matter what was set. ExcelJS is used for the payroll and monthly sales report
 // exports below, which need real borders/shading to match the owner's hand-formatted files.
 import ExcelJS from "exceljs";
-import { REFERRAL_SOURCES, getRetailItems, getStaffPurchaseItems, computeDayTotals } from "./lib/reportTotals.js";
+import { REFERRAL_SOURCES, getRetailItems, getStaffPurchaseItems, computeDayTotals, extraTipShares } from "./lib/reportTotals.js";
 import { buildSalesReportEmail } from "./lib/salesReportEmail.js";
 import { computeTicketIncentives, describeSplit, periodHasCampaign, FIRST_VISIT_WINDOW_DAYS } from "./lib/ticketIncentive.js";
 import { TICKET_PACKAGE_PRICES } from "./lib/ticketPrices.js";
@@ -2988,6 +2988,7 @@ const APPT_ERROR_LABELS = {
   packageTipPaymentType: "Same-Day Tip Payment Method",
   extraPricePaymentType: "Extra Treatment Fee Payment Method",
   extraTipPaymentType: "Extra Tip Payment Method",
+  extraTip2: "Extra Tip split (second staff member's amount)",
   newTicketPaymentType: "New Ticket Purchase Payment Method",
   newTicketTipPaymentType: "New Ticket Purchase Tip Payment Method",
   retailPurchasePaymentType: "Retail Purchase Payment Method",
@@ -2998,6 +2999,41 @@ const APPT_ERROR_LABELS = {
   packageDepositDate: "Deposit Paid Date",
   addonCountsAsRevenue: "Add-on: How to Treat This (Pay-as-you-go / Ticket Redemption)",
 };
+
+// Extra Tip recipients: one therapist, or two sharing it. The Extra Tip field above stays the full
+// amount paid; the second amount is taken out of it (see extraTipShares in reportTotals.js).
+function ExtraTipRecipients({ form, set, errors }) {
+  const first = form.extraTipTherapist || form.therapist || "";
+  const second = form.extraTipTherapist2 || "";
+  const rest = r2(Number(form.extraTip || 0) - Number(form.extraTip2 || 0));
+  return (
+    <>
+      <Field label="Who gets this tip?">
+        <select value={first} onChange={e => set("extraTipTherapist", e.target.value)} style={inputStyle}>
+          {THERAPISTS.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </Field>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+        <Field label="Split with (optional)">
+          <select value={second} onChange={e => { set("extraTipTherapist2", e.target.value); if (!e.target.value) set("extraTip2", ""); }} style={inputStyle}>
+            <option value="">No split</option>
+            {THERAPISTS.filter(t => t !== first || t === second).map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        {second && (
+          <Field label={`${second}'s share ($)`} error={errors.includes("extraTip2")}>
+            <input type="number" value={form.extraTip2 || ""} onChange={e => set("extraTip2", e.target.value)} style={inputStyle} placeholder="e.g. 9.2" />
+          </Field>
+        )}
+      </div>
+      {second && (
+        <div style={{ fontSize: 12, fontWeight: 700, color: "#F57F17", marginTop: 6 }}>
+          Extra Tip ${Number(form.extraTip || 0)} total → {first} ${rest} / {second} ${Number(form.extraTip2 || 0)}
+        </div>
+      )}
+    </>
+  );
+}
 
 function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
   const [form, setForm] = useState({
@@ -3066,6 +3102,10 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
     }
     if (Number(f.extraPrice || 0) > 0 && !f.extraPricePaymentType) errs.push("extraPricePaymentType");
     if (Number(f.extraTip || 0) > 0 && !f.extraTipPaymentType) errs.push("extraTipPaymentType");
+    if (Number(f.extraTip || 0) > 0 && f.extraTipTherapist2) {
+      const share2 = Number(f.extraTip2 || 0);
+      if (share2 <= 0 || share2 >= Number(f.extraTip) || f.extraTipTherapist2 === (f.extraTipTherapist || f.therapist)) errs.push("extraTip2");
+    }
     if ((f.purchaseTags || []).includes("newTicket")) {
       if (!f.newTicketSplitPayment && Number(f.newTicketAmount || 0) > 0 && !f.newTicketPaymentType) errs.push("newTicketPaymentType");
       if (Number(f.newTicketTip || 0) > 0 && !f.newTicketTipPaymentType) errs.push("newTicketTipPaymentType");
@@ -4058,11 +4098,7 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
                 )}
                 {(form.extraTip > 0) && (
                   <div style={{ marginTop: 8 }}>
-                    <Field label="Who gets this tip?">
-                      <select value={form.extraTipTherapist || form.therapist || ""} onChange={e => set("extraTipTherapist", e.target.value)} style={inputStyle}>
-                        {THERAPISTS.map(t => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </Field>
+                    <ExtraTipRecipients form={form} set={set} errors={errors} />
                     <div style={{ marginTop: 8 }}>
                       <Field label="Tip Payment Method" error={errors.includes("extraTipPaymentType")}><PaymentToggle value={form.extraTipPaymentType} onChange={v => set("extraTipPaymentType", v)} /></Field>
                     </div>
@@ -4702,11 +4738,7 @@ function ApptModal({ appt, onSave, onDelete, onClose, clientDeposits = [] }) {
                 )}
                 {(form.extraTip > 0) && (
                   <div style={{ marginTop: 8 }}>
-                    <Field label="Who gets this tip?">
-                      <select value={form.extraTipTherapist || form.therapist || ""} onChange={e => set("extraTipTherapist", e.target.value)} style={inputStyle}>
-                        {THERAPISTS.map(t => <option key={t} value={t}>{t}</option>)}
-                      </select>
-                    </Field>
+                    <ExtraTipRecipients form={form} set={set} errors={errors} />
                     <div style={{ marginTop: 8 }}>
                       <Field label="Tip Payment Method" error={errors.includes("extraTipPaymentType")}><PaymentToggle value={form.extraTipPaymentType} onChange={v => set("extraTipPaymentType", v)} /></Field>
                     </div>
@@ -6501,10 +6533,8 @@ function PayrollTab() {
 
     // Extra tip — a separate line item so it can be credited to any therapist, not just whoever
     // ran the appointment (e.g. another staff member happened to receive a designation fee).
-    allAppts.filter(a => !a.isCavSlot && Number(a.extraTip || 0) > 0).forEach(a => {
-      const t = a.extraTipTherapist || a.therapist;
+    allAppts.filter(a => !a.isCavSlot && Number(a.extraTip || 0) > 0).forEach(a => extraTipShares(a).forEach(({ t, tip, sharedWith }) => {
       if (!t || !byTherapist[t]) return;
-      const tip = Number(a.extraTip || 0);
       const isTipCard = a.extraTipPaymentType === "card";
       byTherapist[t].rows.push({
         date: a.date,
@@ -6517,11 +6547,11 @@ function PayrollTab() {
         tip,
         paymentType: "",
         tipPaymentType: a.extraTipPaymentType,
-        notes: ["💝 Extra tip" + (a.extraNotes ? `: ${a.extraNotes}` : ""), t !== a.therapist ? `(main therapist: ${a.therapist})` : ""].filter(Boolean).join("　"),
+        notes: ["💝 Extra tip" + (a.extraNotes ? `: ${a.extraNotes}` : ""), t !== a.therapist ? `(main therapist: ${a.therapist})` : "", sharedWith ? `(split with ${sharedWith}, $${Number(a.extraTip)} total)` : ""].filter(Boolean).join("　"),
       });
       byTherapist[t].totalTip += tip;
       if (isTipCard) byTherapist[t].totalTipCard += tip;
-    });
+    }));
 
     // New-client ticket sale incentive (src/lib/ticketIncentive.js): one row per sale per staff
     // member who treated that client that day, with the split spelled out in Remarks so each
